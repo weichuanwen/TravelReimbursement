@@ -5,6 +5,7 @@
 
 # ---------- 核心 GUI（Python 自带，通常无需安装） ----------
 # tkinter (Python 标准库，如果缺失请在 Python 安装时勾选 "tcl/tk and IDLE")
+# 代码已内置 Tcl/Tk 环境自动配置，无需手动设置 TCL_LIBRARY/TK_LIBRARY
 
 # ---------- 图像处理 & OCR 预处理 ----------
 pillow>=10.0.0          # 图像预处理（对比度/锐化/二值化）+ PDF渲染页转图

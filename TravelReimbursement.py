@@ -7,6 +7,38 @@
 - 文件重命名、Excel报表、PDF合并
 """
 
+# ========== Tcl/Tk 环境自动配置 ==========
+# 解决 venv 和 PyInstaller 打包后找不到 Tcl/Tk 运行时的问题
+def _setup_tcl_tk():
+    """自动查找并设置 Tcl/Tk 环境变量"""
+    import os as _os
+    import sys as _sys
+    
+    # 获取 Python 安装根目录
+    python_dir = _os.path.dirname(_sys.executable)
+    if _os.path.basename(python_dir) == 'Scripts':  # venv 环境
+        # 使用 sys.base_prefix 找到原始 Python 安装目录
+        python_dir = getattr(_sys, 'base_prefix', python_dir)
+    
+    # 尝试多个可能的路径
+    candidates = [
+        _os.path.join(python_dir, 'tcl', 'tcl8.6'),
+        _os.path.join(python_dir, 'Library', 'lib', 'tcl8'),
+        _os.path.join(python_dir, 'lib', 'tcl8'),
+    ]
+    
+    for tcl_path in candidates:
+        tk_path = _os.path.join(_os.path.dirname(tcl_path), 'tk8.6')
+        if _os.path.isdir(tcl_path) and _os.path.isdir(tk_path):
+            if not _os.environ.get('TCL_LIBRARY'):
+                _os.environ['TCL_LIBRARY'] = tcl_path
+            if not _os.environ.get('TK_LIBRARY'):
+                _os.environ['TK_LIBRARY'] = tk_path
+            break
+
+_setup_tcl_tk()
+# ==========================================
+
 import os
 import sys
 import json
@@ -1238,16 +1270,6 @@ def ensure_data_dir() -> str:
 DEFAULT_MEMORY_DB = {
     "keywords": {
         # ========== 交通费 ==========
-        # 退票改签票
-        "退票": [{"category": "交通费", "bill_type": "退票改签票"}],
-        "退改签": [{"category": "交通费", "bill_type": "退票改签票"}],
-        "退票费": [{"category": "交通费", "bill_type": "退票改签票"}],
-        "退差": [{"category": "交通费", "bill_type": "退票改签票"}],
-        "改签": [{"category": "交通费", "bill_type": "退票改签票"}],
-        "变更": [{"category": "交通费", "bill_type": "退票改签票"}],
-        "取消预订": [{"category": "交通费", "bill_type": "退票改签票"}],
-        "退订": [{"category": "交通费", "bill_type": "退票改签票"}],
-        "退票手续费": [{"category": "交通费", "bill_type": "退票改签票"}],
         # 飞机票
         "航班号": [{"category": "交通费", "bill_type": "飞机票"}],
         "登机": [{"category": "交通费", "bill_type": "飞机票"}],
@@ -1287,15 +1309,15 @@ DEFAULT_MEMORY_DB = {
         "站票": [{"category": "交通费", "bill_type": "火车票"}],
         "火车票": [{"category": "交通费", "bill_type": "火车票"}],
         "铁路": [{"category": "交通费", "bill_type": "火车票"}],
-        # 高铁票
-        "高铁": [{"category": "交通费", "bill_type": "高铁票"}],
-        "G次": [{"category": "交通费", "bill_type": "高铁票"}],
-        "动车": [{"category": "交通费", "bill_type": "高铁票"}],
-        "城际": [{"category": "交通费", "bill_type": "高铁票"}],
-        "C字头": [{"category": "交通费", "bill_type": "高铁票"}],
-        "D字头": [{"category": "交通费", "bill_type": "高铁票"}],
-        "复兴号": [{"category": "交通费", "bill_type": "高铁票"}],
-        "和谐号": [{"category": "交通费", "bill_type": "高铁票"}],
+        # 高铁/动车 → 火车票
+        "高铁": [{"category": "交通费", "bill_type": "火车票"}],
+        "G次": [{"category": "交通费", "bill_type": "火车票"}],
+        "动车": [{"category": "交通费", "bill_type": "火车票"}],
+        "城际": [{"category": "交通费", "bill_type": "火车票"}],
+        "C字头": [{"category": "交通费", "bill_type": "火车票"}],
+        "D字头": [{"category": "交通费", "bill_type": "火车票"}],
+        "复兴号": [{"category": "交通费", "bill_type": "火车票"}],
+        "和谐号": [{"category": "交通费", "bill_type": "火车票"}],
         # 汽车票
         "汽车客运": [{"category": "交通费", "bill_type": "汽车票"}],
         "客运": [{"category": "交通费", "bill_type": "汽车票"}],
@@ -1410,10 +1432,8 @@ SUPPORTED_EXTENSIONS = {'.pdf', '.png', '.jpg', '.jpeg', '.bmp', '.tiff', '.tif'
 EXCLUDED_DIR = "报销整理结果"
 
 TICKET_TYPE_KEYWORDS = {
-    "退票改签票": ["退票", "退改签", "退票费", "退差", "改签", "变更", "取消预订", "退订", "退票手续费"],
     "飞机票": ["航班号", "登机", "航空公司", "航空", "机票", "航空运输电子客票", "民航", "客票", "电子客票", "登机牌", "航司", "飞行", "乘机", "航段", "行程单"],
-    "火车票": ["中国铁路", "车次", "次列车", "二等座", "一等座", "硬座", "软卧", "硬卧", "电子客票号", "铁路电子客票", "普速", "快速", "特快", "直达", "K字头", "T字头", "Z字头", "软座", "无座", "站票", "火车票", "铁路"],
-    "高铁票": ["高铁", "G次", "动车", "城际", "C字头", "D字头", "复兴号", "和谐号"],
+    "火车票": ["中国铁路", "车次", "次列车", "二等座", "一等座", "硬座", "软卧", "硬卧", "电子客票号", "铁路电子客票", "普速", "快速", "特快", "直达", "K字头", "T字头", "Z字头", "软座", "无座", "站票", "火车票", "铁路", "高铁", "G次", "动车", "城际", "C字头", "D字头", "复兴号", "和谐号"],
     "汽车票": ["汽车客运", "客运", "班次", "检票口", "大巴", "客车", "长途汽车", "班车", "旅游巴士", "客运站", "汽运"],
     "出租车票": ["出租", "打车", "的士", "TAXI", "taxi", "滴滴", "网约车", "专车", "快车", "优步", "首汽", "神州"],
     "公交地铁票": ["公交", "地铁", "轨道交通", "BRT", "巴士", "公共汽车", "轻轨", "公交卡", "乘车码", "交通卡", "一卡通"],
@@ -1425,10 +1445,8 @@ TICKET_TYPE_KEYWORDS = {
 }
 
 COST_CATEGORY_MAP = {
-    "退票改签票": "交通费",
     "飞机票": "交通费",
     "火车票": "交通费",
-    "高铁票": "交通费",
     "汽车票": "交通费",
     "出租车票": "交通费",
     "公交地铁票": "交通费",
@@ -1441,7 +1459,7 @@ COST_CATEGORY_MAP = {
 
 # 费用类别 → 可选票据类别映射
 COST_TICKET_TYPES = {
-    "交通费": ["火车票", "高铁票", "汽车票", "飞机票", "出租车票", "公交地铁票", "退票改签票", "其他"],
+    "交通费": ["火车票", "汽车票", "飞机票", "出租车票", "公交地铁票", "其他"],
     "住宿费": ["住宿票"],
     "经营费": ["餐饮票", "香烟", "酒水", "茶叶", "其他"],
     "办公费": [],       # 票据类别为空，灰色不可编辑
@@ -1453,15 +1471,15 @@ COST_CATEGORIES = ["零星采购", "办公费", "交通费", "住宿费", "经�
 
 # 票据类型排序顺序（用于Excel和PDF合并的排序）
 TICKET_TYPE_ORDER = {
-    "火车票": 0, "高铁票": 1, "汽车票": 2, "飞机票": 3,
-    "出租车票": 4, "公交地铁票": 5, "退票改签票": 6,
-    "住宿票": 7, "餐饮票": 8, "香烟": 9, "酒水": 10,
-    "茶叶": 11, "办公费": 12, "零星采购": 13, "其他费": 14, "其他": 15,
+    "火车票": 0, "汽车票": 1, "飞机票": 2,
+    "出租车票": 3, "公交地铁票": 4,
+    "住宿票": 5, "餐饮票": 6, "香烟": 7, "酒水": 8,
+    "茶叶": 9, "办公费": 10, "零星采购": 11, "其他费": 12, "其他": 13,
 }
 
 # 费用类别 → 票据类型映射（用于PDF合并分组）
 CATEGORY_TO_TICKET_TYPES = {
-    "交通费": ["火车票", "高铁票", "汽车票", "飞机票", "出租车票", "公交地铁票", "退票改签票", "其他"],
+    "交通费": ["火车票", "汽车票", "飞机票", "出租车票", "公交地铁票", "其他"],
     "住宿费": ["住宿票"],
     "经营费": ["餐饮票", "香烟", "酒水", "茶叶", "其他"],
     "办公费": [],
@@ -1506,7 +1524,8 @@ def load_config() -> Dict:
         "api_key": "T6sO4nrQIzu32hRAR7HElq4w",
         "secret_key": "HdobteG7IRMZW0Sd9f89PLSl7X0B3qeA",
         "daily_subsidy": 60,
-        "force_ocr": True
+        "force_ocr": True,
+        "vehicle_usage_mode": False
     }
 
 
@@ -2366,8 +2385,7 @@ def extract_keywords_from_text(text: str) -> list:
         '经济舱', '公务舱', '头等舱', '超级经济舱',
         '旅客', '乘客', '乘机人', '投保人', '被保险人',
         '成人', '儿童', '婴儿', '票号', '电子客票号', '订单号',
-        '手续费', '改签费', '退票费', '退票', '改签', '变更',
-        '机场建设费', '燃油附加费', '民航发展基金', '保险',
+        '手续费', '机场建设费', '燃油附加费', '民航发展基金', '保险',
         '住宿', '入住', '离店', '间夜', '房型', '房号', '床型',
         '早餐', '宽带', 'WIFI', '押金', '房费', '杂费',
     }
@@ -3604,9 +3622,34 @@ def extract_route(text: str) -> Tuple[Optional[str], Optional[str]]:
             if res: return res
 
     # ============================================================
+    # 版面方向判断函数（P2/P4/P5 共用）
+    # 返回 True(正常:出发在前) / False(反转:到达在前) / None(无标签无法判断)
+    # ============================================================
+    def _detect_layout_direction():
+        first_dep = min([flat.find(l) for l in DEPARTURE_LABELS if flat.find(l) >= 0] or [10**9])
+        first_arr = min([flat.find(l) for l in ARRIVAL_LABELS if flat.find(l) >= 0] or [10**9])
+        if first_dep >= 10**9 or first_arr >= 10**9:
+            return None
+        # 全局标签顺序：到达标签在前 → 反转
+        if first_arr < first_dep:
+            return False
+        # 同一行内检查标签左右顺序（如 "郑州东 邯郸东 / 到站 发站"）
+        for line in norm_lines:
+            dep_pos = -1; arr_pos = -1
+            for lbl in DEPARTURE_LABELS:
+                p = line.find(lbl)
+                if p >= 0 and (dep_pos < 0 or p < dep_pos): dep_pos = p
+            for lbl in ARRIVAL_LABELS:
+                p = line.find(lbl)
+                if p >= 0 and (arr_pos < 0 or p < arr_pos): arr_pos = p
+            if dep_pos >= 0 and arr_pos >= 0:
+                return dep_pos < arr_pos  # 出发标签在左=正常，在右=反转
+        return True
+
+    # ============================================================
     # P2：同一行内的站对（左边出发右边到达天然顺序）
-    # 关键修复：只有恰好2个站（或2个站+明确车次/时间）才立即return；
-    # >2个站时仅缓存为 fallback（避免把经停站当起终点，如 R18: 杭州东/上海虹桥/苏州/无锡）
+    # 关键修复：只有恰好2个站才立即return，但先检查方向标签是否需要翻转
+    # >2个站时仅缓存为 fallback（避免把经停站当起终点）
     # ============================================================
     p2_fallback = None  # (a, b) 仅当 P3/P4/P5 全部失败时使用
     for line in norm_lines:
@@ -3617,8 +3660,9 @@ def extract_route(text: str) -> Tuple[Optional[str], Optional[str]]:
             if _is_valid_station(st):
                 stations_in_line.append((st, m.start()))
         # 不足2个时，再补"2-8字中文+可选字母数字"（OCR漏识别站字）
+        # 注意：站名后可能紧跟车次（如 邯郸东G311郑州东），需截断车次部分
         if len(stations_in_line) < 2:
-            for m in re.finditer(r'(?<![\u4e00-\u9fa5])([\u4e00-\u9fa5]{2,8}[A-Za-z0-9]{0,6})(?![\u4e00-\u9fa5])', line):
+            for m in re.finditer(r'(?<![\u4e00-\u9fa5])([\u4e00-\u9fa5]{2,8})(?![\u4e00-\u9fa5])', line):
                 st = _clean_station(m.group(1))
                 if _is_valid_station(st) and st not in [s for s, _ in stations_in_line]:
                     stations_in_line.append((st, m.start()))
@@ -3630,14 +3674,20 @@ def extract_route(text: str) -> Tuple[Optional[str], Optional[str]]:
             for s, _ in stations_in_line:
                 if s not in seen: seen.add(s); uniq.append(s)
             if len(uniq) == 2:
-                # 恰好2个站 → 高置信度立即return
-                res = _mk(uniq[0], uniq[1])
+                # 恰好2个站 → 按 OCR 从左到右扫描顺序：左边=出发，右边=到达
+                # 仅当有明确的反转信号（标签方向指示）时才翻转
+                layout = _detect_layout_direction()
+                
+                if layout is False:
+                    # 有标签且方向反转 → 翻转
+                    res = _mk(uniq[1], uniq[0])
+                else:
+                    # 默认：左边=出发，右边=到达（OCR 自然扫描顺序）
+                    res = _mk(uniq[0], uniq[1])
                 if res: return res
             elif len(uniq) > 2:
-                # >2个站：有车次/时间线索才return首末；否则只缓存fallback
-                if (has_train or has_time) and p2_fallback is None:
-                    res = _mk(uniq[0], uniq[1])
-                    if res: return res
+                # >2个站：经停站情况，首末可能不是真正的起终点
+                # 只缓存为 fallback，不直接 return（交给 P3/P4 标签语义来判断）
                 if p2_fallback is None:
                     fb = _mk(uniq[0], uniq[-1])
                     if fb: p2_fallback = fb
@@ -3685,6 +3735,7 @@ def extract_route(text: str) -> Tuple[Optional[str], Optional[str]]:
 
     # ============================================================
     # P4：全局站名扫描 + 版面规律校正（避免 OCR 先扫到达列导致出发到达反）
+    # 使用上方已定义的 _detect_layout_direction() 判断方向
     # ============================================================
     all_stations = []
     for m in re.finditer(r'([\u4e00-\u9fa5]{2,8}站)', flat):
@@ -3695,11 +3746,9 @@ def extract_route(text: str) -> Tuple[Optional[str], Optional[str]]:
     for s, o in all_stations:
         if s not in seen: seen.add(s); uniq_stations.append((s, o))
     if len(uniq_stations) >= 2:
-        # 校正启发：如果"到达类标签"出现在"出发类标签"之前（OCR先扫到右列），翻转顺序
-        first_dep = min([flat.find(l) for l in DEPARTURE_LABELS if flat.find(l) >= 0] or [10**9])
-        first_arr = min([flat.find(l) for l in ARRIVAL_LABELS if flat.find(l) >= 0] or [10**9])
-        if first_arr < 10**9 and first_dep < 10**9 and first_arr < first_dep:
-            # 高概率 OCR 先扫到到达列 → 翻转
+        layout = _detect_layout_direction()
+        if layout is False:
+            # OCR 先扫到到达列 → 翻转
             rev = list(reversed(uniq_stations))
             res = _mk(rev[0][0], rev[-1][0])
             if res: return res
@@ -3712,15 +3761,122 @@ def extract_route(text: str) -> Tuple[Optional[str], Optional[str]]:
 
     # ============================================================
     # P5：兜底（不带站字的 2-8 字中文城市/地点对）
+    # 增强：
+    # 1. 多站时取首末而非前两个（解决经停站问题）
+    # 2. 时间范围辅助推断方向（当有时间范围时，站的顺序应与时间顺序一致）
     # ============================================================
-    dep_final, arr_final = None, None
+    p5_stations = []
     for m in re.finditer(r'(?<![\u4e00-\u9fa5])([\u4e00-\u9fa5]{2,8})(?![\u4e00-\u9fa5])', flat):
         s = _clean_station(m.group(1))
         if _is_valid_station(s):
-            if dep_final is None: dep_final = s
-            elif arr_final is None and s != dep_final: arr_final = s
-            if dep_final and arr_final:
-                return (dep_final, arr_final)
+            p5_stations.append((s, m.start()))
+    # 去重保序
+    p5_uniq = []; p5_seen = set()
+    for s, o in p5_stations:
+        if s not in p5_seen: p5_seen.add(s); p5_uniq.append((s, o))
+    
+    if len(p5_uniq) >= 2:
+        # 检测时间范围（如 08:25-10:45）
+        time_ranges = re.findall(r'(\d{1,2}[:：]\d{2})\s*[-~—→]\s*(\d{1,2}[:：]\d{2})', flat)
+        
+        # 判断是否需要反转：基于时间范围位置和站名布局
+        need_reverse = False
+        if len(time_ranges) > 0:
+            start_time, end_time = time_ranges[0]
+            start_hh, start_mm = map(int, start_time.split(':'))
+            end_hh, end_mm = map(int, end_time.split(':'))
+            start_total = start_hh * 60 + start_mm
+            end_total = end_hh * 60 + end_mm
+            
+            if end_total > start_total:
+                # 时间范围在文本末尾（通常OCR从上到下扫描，时间在最后表示站名已扫描完毕）
+                time_pattern = f"{start_time}-{end_time}"
+                time_pos = flat.find(time_pattern)
+                if time_pos >= 0:
+                    time_end_pos = time_pos + len(time_pattern)
+                    # 如果时间范围后只有空白/换行/无内容，说明时间在最后
+                    remaining = flat[time_end_pos:].strip()
+                    if len(remaining) < 10:
+                        # 时间在最后 → OCR从上到下扫描完成
+                        # 如果有2个站且站之间有换行（跨行分布），可能需要反转
+                        if len(p5_uniq) == 2:
+                            first_station = p5_uniq[0][0]
+                            second_station = p5_uniq[1][0]
+                            # 检查两站是否在不同行
+                            first_line = None
+                            second_line = None
+                            for i, line in enumerate(norm_lines):
+                                if first_station in line:
+                                    first_line = i
+                                if second_station in line:
+                                    second_line = i
+                            # 如果两站在不同行且时间在最后
+                            # 真实火车票：车次在上 → 出发站 → 到达站 → 时间在最后（从上到下）
+                            # 但OCR扫描顺序可能错误，所以按行号顺序取首末站（第一行=出发，最后一行=到达）
+                            if first_line is not None and second_line is not None and first_line != second_line:
+                                # 按行号排序，第一行的站=出发，最后一行的站=到达
+                                sorted_by_line = sorted([(first_line, first_station), (second_line, second_station)], key=lambda x: x[0])
+                                dep_by_line, arr_by_line = sorted_by_line[0][1], sorted_by_line[-1][1]
+                                res_by_line = _mk(dep_by_line, arr_by_line)
+                                if res_by_line:
+                                    return res_by_line
+        
+        layout = _detect_layout_direction()
+        
+        if len(p5_uniq) == 2:
+            # 2站情况：尝试用"开"和"到"关键词辅助判断
+            first_station, second_station = p5_uniq[0][0], p5_uniq[1][0]
+            
+            # 检查附近是否有"开"或"到"
+            first_pos = flat.find(first_station)
+            second_pos = flat.find(second_station)
+            
+            # 在两站附近搜索"开"和"到"
+            search_radius = 30
+            before_first = flat[max(0, first_pos - search_radius):first_pos]
+            between = flat[first_pos + len(first_station):second_pos]
+            after_second = flat[second_pos + len(second_station):min(len(flat), second_pos + len(second_station) + search_radius)]
+            
+            has_kai = ('开' in before_first) or ('开' in between) or ('开' in after_second)
+            has_dao = ('到' in before_first) or ('到' in between) or ('到' in after_second)
+            
+            if has_kai and not has_dao:
+                # 只有"开"在附近，第一站=出发
+                res = _mk(first_station, second_station)
+                if res: return res
+            elif has_dao and not has_kai:
+                # 只有"到"在附近，第二站=到达（即第一站=出发）
+                res = _mk(first_station, second_station)
+                if res: return res
+            elif has_kai and has_dao:
+                # 两者都有，检查位置
+                kai_pos = flat.find('开')
+                dao_pos = flat.find('到')
+                if kai_pos < dao_pos:
+                    res = _mk(first_station, second_station)
+                else:
+                    res = _mk(second_station, first_station)
+                if res: return res
+            else:
+                # 无"开"和"到"，默认按 OCR 从左到右扫描顺序：左边=出发，右边=到达
+                # 仅当有明确的反转信号（标签方向指示）时才翻转
+                res = _mk(first_station, second_station)
+                if res: return res
+        
+        if layout is False or need_reverse:
+            # 反转
+            if len(p5_uniq) > 2:
+                res = _mk(p5_uniq[-1][0], p5_uniq[0][0])
+            else:
+                res = _mk(p5_uniq[1][0], p5_uniq[0][0])
+            if res: return res
+        else:
+            # 正常或无标签：多站取首末，2站取前两个
+            if len(p5_uniq) > 2:
+                res = _mk(p5_uniq[0][0], p5_uniq[-1][0])
+            else:
+                res = _mk(p5_uniq[0][0], p5_uniq[1][0])
+            if res: return res
 
     # ============================================================
     # P6：最后兜底 - 使用 P2 缓存的多站候选（低置信度，仅当所有高层策略失败时）
@@ -3761,7 +3917,7 @@ TICKET_INVALID_WORDS = {
     '票价', '日期', '开票', '金额', '车次', '时间', '座位', '检票',
     '二等座', '一等座', '硬座', '硬卧', '软卧', '商务座', '特等座',
     '高级软卧', '软座', '无座', '车厢', '检票口', '候车室', '座位号',
-    '折扣', '优惠', '改签', '退票', '车票', '火车票', '高铁票', '动车票',
+    '折扣', '优惠', '车票', '火车票', '动车票',
     '城际票', '电子客票', '票号', '编号', '订单号', '流水号',
     '出发', '到达', '开车', '当天', '次日', '候车', '始发', '终到',
     '合计', '总计', '应收', '实收', '付款', '支付', '现金', '微信',
@@ -3913,12 +4069,13 @@ def identify_ticket_type(text: str) -> Tuple[str, str]:
             return matched_bill_type, matched_category
         
         # 否则根据分类和关键词推断票据类型
-        # 特殊处理：火车票/高铁票需要根据车次前缀区分
+        # 高铁和动车统一归为火车票
         if matched_category == "交通费":
-            train_num = extract_train_flight(text)
-            if train_num and train_num[0] in ('G', 'D'):
-                return "高铁票", "交通费"
-            elif matched_keyword in ("车次", "中国铁路", "电子客票号", "铁路电子客票"):
+            if matched_keyword in ("车次", "中国铁路", "电子客票号", "铁路电子客票", "火车票", "铁路",
+                                   "高铁", "G次", "动车", "城际", "C字头", "D字头", "复兴号", "和谐号",
+                                   "硬座", "硬卧", "软卧", "二等座", "一等座", "商务座", "特等座",
+                                   "无座", "站票", "软座", "直达", "快速", "特快", "普速",
+                                   "K字头", "T字头", "Z字头"):
                 return "火车票", "交通费"
         return "", matched_category
     
@@ -3969,7 +4126,7 @@ def find_duplicate_pairs(tickets: list) -> list:
                 continue
             
             # 交通票：额外检查出发地+到达地
-            transit_types = {"飞机票", "高铁票", "火车票", "汽车票"}
+            transit_types = {"飞机票", "火车票", "汽车票"}
             if ta.get("ticket_type", "") in transit_types:
                 dep_match = ta.get("departure", "") == tb.get("departure", "")
                 dst_match = ta.get("destination", "") == tb.get("destination", "")
@@ -4022,7 +4179,14 @@ def process_single_file(file_path: str, config: Dict, log_callback) -> Optional[
     if not text:
         log_callback(f"警告: {os.path.basename(file_path)} 无法提取文本")
 
-    ticket_type, cost_category = identify_ticket_type(text)
+    vehicle_usage_mode = bool(config.get('vehicle_usage_mode', False))
+    if vehicle_usage_mode:
+        # 车辆使用费模式：不对票据进行智能分类，统一归为交通费/其他
+        ticket_type = "其他"
+        cost_category = "交通费"
+        log_callback(f"[车辆使用费模式] 统一归为交通费/其他: {os.path.basename(file_path)}")
+    else:
+        ticket_type, cost_category = identify_ticket_type(text)
     date = extract_date(text)
     amount = extract_amount(text, ticket_type, ocr_used=ocr_used)
     location = extract_location_from_text(text) if ticket_type in ["住宿票", "餐饮票", "香烟", "酒水", "茶叶"] else None
@@ -4031,19 +4195,24 @@ def process_single_file(file_path: str, config: Dict, log_callback) -> Optional[
 
     if ticket_type == "住宿票":
         departure = ""
-        destination = ""
+        destination = location or ""
         train_flight = ""
         passenger = ""
-    else:
+    elif ticket_type == "火车票":
         departure, destination = extract_route(text)
         train_flight = extract_train_flight(text)
         passenger = extract_passenger(text)
-
-    if ticket_type == "退票改签票":
-        amount = abs(amount)
+    else:
+        departure = ""
+        destination = ""
+        train_flight = ""
+        passenger = ""
 
     # 从文件名提取默认名称（不含扩展名）
     default_name = os.path.splitext(os.path.basename(file_path))[0]
+    # 名称规则：车辆使用费模式、交通费、住宿费强制为空，其他保留文件名
+    if vehicle_usage_mode or cost_category in ("交通费", "住宿费"):
+        default_name = ""
 
     info = {
         "file_path": file_path,
@@ -4053,10 +4222,10 @@ def process_single_file(file_path: str, config: Dict, log_callback) -> Optional[
         "ticket_desc": default_name,  # 名称默认为文件名（用户可编辑）
         "date": date or "",
         "amount": amount,
-        "departure": departure or (location if ticket_type == "餐饮票" else "") if ticket_type != "住宿票" else "",
-        "destination": destination or (location if ticket_type == "餐饮票" else "") if ticket_type != "住宿票" else "",
-        "train_flight": train_flight or "" if ticket_type != "住宿票" else "",
-        "passenger": passenger or "" if ticket_type != "住宿票" else "",
+        "departure": departure,
+        "destination": destination,
+        "train_flight": train_flight,
+        "passenger": passenger,
         "location": location or "",
         "text": text,
         "ocr_used": ocr_used,
@@ -4088,7 +4257,7 @@ def generate_temp_filename(ticket_info: Dict) -> str:
     """生成临时重命名文件名
     
     命名规则：
-    1. 已确认的火车票、高铁票：费用类别_日期_名称_出发地-目的地_金额元[-附件].扩展名
+    1. 已确认的火车票：费用类别_日期_名称_出发地-目的地_金额元[-附件].扩展名
     2. 已确认的其他票据：费用类别_日期_名称_金额元[-附件].扩展名
     3. 附件文件：费用类别_名称-附件.扩展名（不含日期和金额）
     4. 跳过文件：费用类别_名称-跳过.扩展名（不含日期和金额）
@@ -4115,9 +4284,9 @@ def generate_temp_filename(ticket_info: Dict) -> str:
     date_str = ticket_info["date"].replace("-", "") if ticket_info["date"] != "未知日期" else "00000000"
     amount_str = f"{ticket_info['amount']:.2f}"
     
-    # 只有火车票和高铁票才需要路线
+    # 只有火车票才需要路线
     ticket_type = ticket_info.get("ticket_type", "")
-    if ticket_type in ["火车票", "高铁票"]:
+    if ticket_type == "火车票":
         route = f"_{ticket_info['departure']}-{ticket_info['destination']}"
     else:
         route = ""
@@ -4300,14 +4469,23 @@ class TicketConfirmDialog:
             ("备注：", "notes"),
         ]
 
-        # 金额以下的字段（非交通费默认空白）
-        non_transit_blank_keys = {"departure", "destination", "train_flight", "passenger", "notes"}
-
-        # 需要清空X按钮的字段（日期以下的可编辑字段，不含日期）
-        clearable_keys = {"amount", "departure", "destination", "train_flight", "passenger", "notes", "ticket_desc"}
-
         self.entries = {}
         cost_cat = self.ticket_info.get("cost_category", "")
+        ticket_type_val = self.ticket_info.get("ticket_type", "")
+        # 根据票据类型决定哪些字段需要置空
+        # 出发地：仅火车票非空
+        # 目的地：火车票、住宿票非空
+        # 车次：仅火车票非空
+        # 乘车人：仅火车票非空
+        _tt = ticket_type_val
+        blank_field_map = {
+            "departure": _tt != "火车票",
+            "destination": _tt not in ("火车票", "住宿票"),
+            "train_flight": _tt != "火车票",
+            "passenger": _tt != "火车票",
+        }
+        # 需要清空X按钮的字段（日期以下的可编辑字段，不含日期）
+        clearable_keys = {"amount", "departure", "destination", "train_flight", "passenger", "notes", "ticket_desc"}
         for i, (label_text, key) in enumerate(fields):
             ttk.Label(right_frame, text=label_text, width=10, font=('Arial', 11), style='Dialog.TLabel').grid(row=i, column=0, sticky='w', pady=3)
 
@@ -4332,17 +4510,23 @@ class TicketConfirmDialog:
                 else:
                     entry.set("")
                     entry.config(state='disabled')
+                entry.bind('<<ComboboxSelected>>', lambda e: self._clear_fields_by_ticket_type(entry.get()))
                 self.entries[key] = entry
 
             elif key == "ticket_desc":
                 # 名称：可编辑文本框
+                # 交通费、住宿费默认留空（用户通常不需要额外描述）
+                if cost_cat in ("交通费", "住宿费"):
+                    default_desc = ""
+                else:
+                    default_desc = str(self.ticket_info.get(key, ""))
                 desc_frame = ttk.Frame(right_frame, style='Dialog.TFrame')
                 desc_frame.grid(row=i, column=1, sticky='ew', pady=3, columnspan=2)
                 desc_frame.columnconfigure(0, weight=1)
 
                 entry = ttk.Entry(desc_frame, width=10, font=('Arial', 11))
                 entry.grid(row=0, column=0, sticky='ew')
-                entry.insert(0, str(self.ticket_info.get(key, "")))
+                entry.insert(0, default_desc)
                 self.entries[key] = entry
 
                 clear_btn = ttk.Button(desc_frame, text="✕", width=3,
@@ -4394,7 +4578,10 @@ class TicketConfirmDialog:
                     except:
                         entry.insert(0, str(val))
                 else:
-                    entry.insert(0, str(self.ticket_info.get(key, "")))
+                    if blank_field_map.get(key, False):
+                        entry.insert(0, "")
+                    else:
+                        entry.insert(0, str(self.ticket_info.get(key, "")))
                 self.entries[key] = entry
 
                 clear_btn = ttk.Button(field_frame, text="✕", width=3,
@@ -4406,13 +4593,6 @@ class TicketConfirmDialog:
                 entry.grid(row=i, column=1, sticky='ew', pady=3, columnspan=2)
                 entry.insert(0, str(self.ticket_info.get(key, "")))
                 self.entries[key] = entry
-
-            # 非交通费：金额以下字段默认空白
-            if cost_cat != "交通费" and key in non_transit_blank_keys:
-                if key == "notes":
-                    entry.delete('1.0', tk.END)
-                elif hasattr(entry, 'delete'):
-                    entry.delete(0, tk.END)
 
         btn_frame = ttk.Frame(right_frame, style='Dialog.TFrame')
         btn_frame.grid(row=len(fields), column=0, columnspan=3, pady=(10, 2), sticky='ew')
@@ -4477,8 +4657,8 @@ class TicketConfirmDialog:
         desc_label.grid(row=len(fields) + 2, column=0, columnspan=3, pady=(6, 4), sticky='ew', padx=4)
 
     def clear_all_fields(self):
-        """清空日期以下所有可编辑字段（不含日期）"""
-        clearable_keys = ["amount", "departure", "destination",
+        """清空日期和金额以下所有可编辑字段（保留日期、金额）"""
+        clearable_keys = ["departure", "destination",
                           "train_flight", "passenger", "notes", "ticket_desc"]
         for key in clearable_keys:
             if key in self.entries:
@@ -4507,6 +4687,29 @@ class TicketConfirmDialog:
             # 办公费/零星采购/其他费 → 票据类别为空且不可编辑
             ticket_combo.set("")
             ticket_combo.config(state='disabled')
+        # 清空需要置空的字段
+        self._clear_fields_by_ticket_type(ticket_combo.get() if ticket_combo else "")
+        # 名称：交通费、住宿费强制为空
+        if cost_cat in ("交通费", "住宿费"):
+            desc_entry = self.entries.get("ticket_desc")
+            if desc_entry:
+                desc_entry.delete(0, tk.END)
+
+    def _clear_fields_by_ticket_type(self, ticket_type):
+        """根据票据类型清空对应字段：
+        出发地仅火车票非空，目的地火车票/住宿票非空，车次/乘车人仅火车票非空
+        """
+        rules = {
+            "departure": ticket_type != "火车票",
+            "destination": ticket_type not in ("火车票", "住宿票"),
+            "train_flight": ticket_type != "火车票",
+            "passenger": ticket_type != "火车票",
+        }
+        for key, should_clear in rules.items():
+            if should_clear:
+                entry = self.entries.get(key)
+                if entry:
+                    entry.delete(0, tk.END)
 
     def show_calendar(self, entry_widget):
         """增强版日历弹窗（委托给模块级函数）"""
@@ -6496,9 +6699,10 @@ class SettingsDialog:
     def __init__(self, parent, config: Dict):
         self.config = config.copy()
         self.result = None
+        self._vehicle_usage_mode = self.config.get('vehicle_usage_mode', False)
         self.top = tk.Toplevel(parent)
         self.top.title("")
-        self.top.geometry("520x460+280+80")
+        self.top.geometry("580x500+280+60")
         self.top.transient(parent)
         self.top.grab_set()
         self.top.configure(bg='#f0f2f5')
@@ -6600,6 +6804,23 @@ class SettingsDialog:
         )
         self.force_ocr_check.pack(anchor='w')
 
+        # ---- 车辆使用费模式 ----
+        row5 = tk.Frame(card, bg=self.bg_card)
+        row5.pack(fill=tk.X, padx=24, pady=(8, 0))
+        self.vehicle_usage_var = tk.BooleanVar(value=self._vehicle_usage_mode)
+        self.vehicle_usage_check = tk.Checkbutton(
+            row5,
+            text="车辆使用费报销模式（所有票据统一归为交通费/其他，Excel不计算出差天数）",
+            variable=self.vehicle_usage_var,
+            bg=self.bg_card,
+            fg=self.text_secondary,
+            font=('Microsoft YaHei UI', 10),
+            activebackground=self.bg_card,
+            selectcolor=self.bg_card,
+            cursor='hand2',
+        )
+        self.vehicle_usage_check.pack(anchor='w')
+
         # ---- 底部按钮 ----
         btn_frame = tk.Frame(self.top, bg='#f0f2f5')
         btn_frame.pack(fill=tk.X, padx=20, pady=(16, 16))
@@ -6624,8 +6845,12 @@ class SettingsDialog:
         except:
             self.config['daily_subsidy'] = 60
         self.config['force_ocr'] = self.force_ocr_var.get()
+        self.config['vehicle_usage_mode'] = self.vehicle_usage_var.get()
+        # 保存前清除 vehicle_usage_mode（不持久化到配置文件）
+        config_to_save = self.config.copy()
+        config_to_save['vehicle_usage_mode'] = False
         self.result = self.config
-        save_config(self.config)
+        save_config(config_to_save)  # 用清除后的版本写盘
         self.top.destroy()
 
     def _reset_ocr_keys(self):
@@ -6728,6 +6953,8 @@ class TravelReimbursementApp:
         self.root.configure(bg='#f5f6f8')
 
         self.config = load_config()
+        self.config['vehicle_usage_mode'] = False  # 每次启动默认不勾选
+        self._vehicle_usage_mode = False  # 会话级变量，不持久化
         self.folder_path = tk.StringVar()
         self.processing = False
         self.cancel_requested = False
@@ -6880,6 +7107,7 @@ class TravelReimbursementApp:
         self.root.wait_window(dlg.top)
         if dlg.result:
             self.config = dlg.result
+            self._vehicle_usage_mode = self.config.get('vehicle_usage_mode', False)
             self.log("设置已保存")
     
     def open_memory_manager(self):
@@ -6938,6 +7166,9 @@ class TravelReimbursementApp:
         if not folder or not os.path.isdir(folder):
             messagebox.showwarning("警告", "请选择有效的文件夹")
             return
+
+        # 同步会话级 vehicle_usage_mode 到 config（处理时读取）
+        self.config['vehicle_usage_mode'] = self._vehicle_usage_mode
 
         self.processing = True
         self.start_btn.config(state='disabled')
@@ -7089,6 +7320,26 @@ class TravelReimbursementApp:
                         amount_val = float(amount_val.strip()) if amount_val.strip() else 0.0
                     if amount_val <= 0:
                         ticket["amount"] = 0.0
+                    # 根据规则清空字段
+                    cost_cat = ticket.get("cost_category", "")
+                    ticket_type = ticket.get("ticket_type", "")
+                    # 名称：车辆使用费模式、交通费、住宿费强制为空
+                    if self.config.get('vehicle_usage_mode', False) or cost_cat in ("交通费", "住宿费"):
+                        ticket["ticket_desc"] = ""
+                    # 出发地：仅火车票非空
+                    if ticket_type != "火车票":
+                        ticket["departure"] = ""
+                    # 目的地：火车票、住宿票非空
+                    if ticket_type not in ("火车票", "住宿票"):
+                        ticket["destination"] = ""
+                    # 车次：仅火车票非空
+                    if ticket_type != "火车票":
+                        ticket["train_flight"] = ""
+                    # 乘车人：仅火车票非空
+                    if ticket_type != "火车票":
+                        ticket["passenger"] = ""
+                    # 备注：全部为空
+                    ticket["notes"] = ""
                     self.confirmed_tickets.append(ticket)
                     self.log(f"  ✓ [{i+1}/{len(self.tickets)}] 已确认（默认值）")
             
@@ -7142,7 +7393,7 @@ class TravelReimbursementApp:
 
         # 自动推算出差周期（从交通费+住宿费票据日期）
         # 只有在之前没有设置过出差周期时才自动推算，避免覆盖用户设置
-        if not self.trip_periods:
+        if not self.trip_periods and not self.config.get('vehicle_usage_mode', False):
             self._auto_estimate_trip_period()
 
         # 打开汇总窗口（由汇总窗口负责首次生成文件）
@@ -7346,9 +7597,9 @@ class TravelReimbursementApp:
                 date_str = ticket["date"].replace("-", "") if ticket["date"] != "未知日期" else "00000000"
                 amount_str = f"{ticket['amount']:.2f}"
                 
-                # 只有火车票和高铁票才需要路线
+                # 只有火车票才需要路线
                 ticket_type = ticket.get("ticket_type", "")
-                if ticket_type in ["火车票", "高铁票"]:
+                if ticket_type == "火车票":
                     route = f"_{ticket['departure']}-{ticket['destination']}"
                 else:
                     route = ""
@@ -7610,12 +7861,33 @@ class TravelReimbursementApp:
                 grand_hotel += h_amt
                 grand_subsidy += s_amt
         else:
-            # 无出差周期：按原逻辑，整组展示，用日期推算补贴
-            total_days, start_date, end_date, _ = self._estimate_subsidy_from_transit_dates(non_duplicate)
-            pseudo_period = {"start": start_date, "end": end_date, "days": total_days}
-            row_num, grand_transit, grand_hotel, grand_subsidy = _write_trip_group(
-                ws1, row_num, "出差费用", non_duplicate, period_info=pseudo_period
-            )
+            # 无出差周期：按原逻辑，整组展示
+            vehicle_usage_mode = self.config.get('vehicle_usage_mode', False)
+            if vehicle_usage_mode:
+                # 车辆使用费模式：不计算出差天数和补贴，只汇总所有票据合计金额
+                row_num, grand_transit, grand_hotel, grand_subsidy = _write_trip_group(
+                    ws1, row_num, "车辆使用费", non_duplicate, period_info=None
+                )
+            else:
+                # 检查是否有交通费或住宿费票据
+                has_transit = any(t.get("cost_category") == "交通费" and not t.get("is_attachment") for t in non_duplicate)
+                has_hotel = any(t.get("cost_category") == "住宿费" and not t.get("is_attachment") for t in non_duplicate)
+                if not has_transit and not has_hotel:
+                    # 无交通费和住宿费，显示友好提示
+                    ws1.cell(row=row_num, column=1, value="无交通费和住宿费，无出差记录。").font = Font(name='Microsoft YaHei UI', size=10, italic=True, color="999999")
+                    ws1.merge_cells(start_row=row_num, start_column=1, end_row=row_num, end_column=3)
+                    ws1.cell(row=row_num, column=1).alignment = center_align
+                    row_num += 1
+                    # 仍然汇总其他费用，但交通、住宿、补贴为0
+                    grand_transit = 0.0
+                    grand_hotel = 0.0
+                    grand_subsidy = 0.0
+                else:
+                    total_days, start_date, end_date, _ = self._estimate_subsidy_from_transit_dates(non_duplicate)
+                    pseudo_period = {"start": start_date, "end": end_date, "days": total_days}
+                    row_num, grand_transit, grand_hotel, grand_subsidy = _write_trip_group(
+                        ws1, row_num, "出差费用", non_duplicate, period_info=pseudo_period
+                    )
 
         # 经营费（汇总行，明细在单独Sheet）
         jy_tickets = [t for t in non_duplicate if t.get("cost_category") == "经营费"]
@@ -7918,7 +8190,7 @@ class TravelReimbursementApp:
         """
         transit_tickets = [t for t in tickets_list
                            if not t.get("is_duplicate") and t.get("confirmed")
-                           and t.get("ticket_type") in ["飞机票", "高铁票", "火车票", "汽车票"]]
+                           and t.get("ticket_type") in ["飞机票", "火车票", "汽车票"]]
         dates = []
         for t in transit_tickets:
             if t.get("date") and t.get("date") != "未知日期":
@@ -7993,7 +8265,7 @@ class TravelReimbursementApp:
                 img_page.insert_image(img_page.rect, stream=buf.getvalue())
         
         for cat_name, cat_ticket_types in category_map.items():
-            cat_tickets = [t for t in non_duplicate if t.get("ticket_type") in cat_ticket_types or t.get("cost_category") == cat_name]
+            cat_tickets = [t for t in non_duplicate if t.get("cost_category") == cat_name]
             if not cat_tickets:
                 self.log(f"  [{cat_name}] 无票据，跳过", 'info')
                 continue
@@ -8096,124 +8368,28 @@ class TravelReimbursementApp:
 <meta charset="UTF-8">
 <title>差旅报销助手 - 使用说明</title>
 <style>
-    body {
-        font-family: "Microsoft YaHei UI", Arial, sans-serif;
-        line-height: 1.8;
-        color: #333;
-        max-width: 960px;
-        margin: 40px auto;
-        padding: 0 20px;
-        background: #f5f6f8;
-    }
-    .container {
-        background: white;
-        padding: 40px;
-        border-radius: 8px;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-    }
-    h1 {
-        color: #1677ff;
-        text-align: center;
-        border-bottom: 3px solid #1677ff;
-        padding-bottom: 15px;
-    }
-    h2 {
-        color: #1677ff;
-        margin-top: 30px;
-        border-left: 4px solid #1677ff;
-        padding-left: 12px;
-    }
-    h3 {
-        color: #333;
-        margin-top: 20px;
-    }
-    .section {
-        margin-bottom: 25px;
-    }
-    .step {
-        background: #f8f9fa;
-        border-left: 4px solid #52c41a;
-        padding: 15px 20px;
-        margin: 10px 0;
-        border-radius: 4px;
-    }
-    .step-title {
-        font-weight: bold;
-        color: #52c41a;
-        font-size: 16px;
-    }
-    .note {
-        background: #fff7e6;
-        border: 1px solid #faad14;
-        padding: 12px 16px;
-        border-radius: 4px;
-        margin: 15px 0;
-    }
-    .note-title {
-        color: #d48806;
-        font-weight: bold;
-    }
-    .warning {
-        background: #fff1f0;
-        border: 1px solid #ff4d4f;
-        padding: 12px 16px;
-        border-radius: 4px;
-        margin: 15px 0;
-    }
-    .warning-title {
-        color: #ff4d4f;
-        font-weight: bold;
-    }
-    ul, ol {
-        margin-left: 20px;
-    }
-    li {
-        margin: 8px 0;
-    }
-    code {
-        background: #f0f0f0;
-        padding: 2px 6px;
-        border-radius: 3px;
-        font-family: Consolas, monospace;
-    }
-    .keyboard {
-        background: #e8f4ff;
-        border: 1px solid #1677ff;
-        padding: 2px 8px;
-        border-radius: 4px;
-        font-family: Consolas, monospace;
-        font-size: 14px;
-    }
-    .table {
-        width: 100%;
-        border-collapse: collapse;
-        margin: 15px 0;
-    }
-    .table th, .table td {
-        border: 1px solid #e0e0e0;
-        padding: 10px 15px;
-        text-align: left;
-    }
-    .table th {
-        background: #1677ff;
-        color: white;
-        font-weight: bold;
-    }
-    .table tr:nth-child(even) {
-        background: #f8f9fa;
-    }
-    .highlight {
-        color: #1677ff;
-        font-weight: bold;
-    }
-    .badge {
-        display: inline-block;
-        padding: 1px 8px;
-        border-radius: 10px;
-        font-size: 12px;
-        color: white;
-        margin-right: 6px;
-    }
+    body { font-family: "Microsoft YaHei UI", Arial, sans-serif; line-height: 1.8; color: #333; max-width: 960px; margin: 40px auto; padding: 0 20px; background: #f5f6f8; }
+    .container { background: white; padding: 40px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+    h1 { color: #1677ff; text-align: center; border-bottom: 3px solid #1677ff; padding-bottom: 15px; }
+    h2 { color: #1677ff; margin-top: 30px; border-left: 4px solid #1677ff; padding-left: 12px; }
+    h3 { color: #333; margin-top: 20px; }
+    .section { margin-bottom: 25px; }
+    .step { background: #f8f9fa; border-left: 4px solid #52c41a; padding: 15px 20px; margin: 10px 0; border-radius: 4px; }
+    .step-title { font-weight: bold; color: #52c41a; font-size: 16px; }
+    .note { background: #fff7e6; border: 1px solid #faad14; padding: 12px 16px; border-radius: 4px; margin: 15px 0; }
+    .note-title { color: #d48806; font-weight: bold; }
+    .warning { background: #fff1f0; border: 1px solid #ff4d4f; padding: 12px 16px; border-radius: 4px; margin: 15px 0; }
+    .warning-title { color: #ff4d4f; font-weight: bold; }
+    ul, ol { margin-left: 20px; }
+    li { margin: 8px 0; }
+    code { background: #f0f0f0; padding: 2px 6px; border-radius: 3px; font-family: Consolas, monospace; }
+    .keyboard { background: #e8f4ff; border: 1px solid #1677ff; padding: 2px 8px; border-radius: 4px; font-family: Consolas, monospace; font-size: 14px; }
+    .table { width: 100%; border-collapse: collapse; margin: 15px 0; }
+    .table th, .table td { border: 1px solid #e0e0e0; padding: 10px 15px; text-align: left; }
+    .table th { background: #1677ff; color: white; font-weight: bold; }
+    .table tr:nth-child(even) { background: #f8f9fa; }
+    .highlight { color: #1677ff; font-weight: bold; }
+    .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; color: white; margin-right: 6px; }
     .b-new { background: #52c41a; }
     .b-imp { background: #1677ff; }
     .b-tip { background: #faad14; }
@@ -8225,7 +8401,7 @@ class TravelReimbursementApp:
 
     <div class="section">
         <h2>一、软件简介</h2>
-        <p>差旅报销助手是一款专业的票据处理工具，支持自动识别、分类、整理各类差旅 / 经营 / 办公 / 采购票据，自动生成 Excel 报表和按类别合并 PDF，大幅提升报销效率。软件内置 <span class="highlight">149 个票据关键词记忆库</span>，覆盖机票、火车票、高铁、出租、公交、住宿、餐饮、烟酒茶等常见票据。</p>
+        <p>差旅报销助手是一款专业的票据处理工具，支持自动识别、分类、整理各类差旅 / 经营 / 办公 / 采购票据，自动生成 Excel 报表和按类别合并 PDF，大幅提升报销效率。</p>
         <ul>
             <li>🔍 自动 OCR 识别票据信息（日期、金额、票据类型、乘车人、出发地 / 目的地等）</li>
             <li>📚 智能记忆库（内置 149 个关键词，可导入 / 导出 / 一键训练扩充）</li>
@@ -8235,9 +8411,7 @@ class TravelReimbursementApp:
             <li>📄 按费用类别合并 PDF 文件（交通 / 住宿 / 经营 / 办公 / 零星采购 / 其他）</li>
             <li>⚡ 智能匹配出差周期，自动计算出差天数与每日补贴</li>
             <li>🔁 重复票据自动检测，左右对比人工复核</li>
-            <li>⏭ 部分处理（中途可停止，仅按已确认的票据出报表）</li>
-            <li>📂 处理完成后一键打开「结果文件夹 / Excel 汇总表」</li>
-            <li>🔄 出差周期、票据分类随时可二次调整，一键重算并重生成报表</li>
+            <li>🚗 车辆使用费报销模式（统一归为交通费/其他，不计算出差天数，只汇总金额）</li>
         </ul>
     </div>
 
@@ -8246,12 +8420,12 @@ class TravelReimbursementApp:
 
         <div class="step">
             <div class="step-title">1. 准备票据文件</div>
-            <p>把所有需要报销的票据文件放到同一个文件夹内（可带子文件夹，软件会自动递归扫描），支持以下 10 种格式：</p>
+            <p>把所有需要报销的票据文件放到同一个文件夹内（可带子文件夹，软件会自动递归扫描），支持以下格式：</p>
             <ul>
                 <li><code>.pdf</code> - PDF 文档</li>
                 <li><code>.png</code>、<code>.jpg</code>、<code>.jpeg</code> - 常见图片格式</li>
                 <li><code>.bmp</code>、<code>.tiff</code>、<code>.tif</code>、<code>.webp</code> - 其他图片格式</li>
-                <li><code>.heic</code>、<code>.heif</code> - iPhone 照片格式（需要安装 pillow-heif）</li>
+                <li><code>.heic</code>、<code>.heif</code> - iPhone 照片格式</li>
             </ul>
             <div class="note">
                 <div class="note-title">扫描规则</div>
@@ -8260,35 +8434,44 @@ class TravelReimbursementApp:
         </div>
 
         <div class="step">
-            <div class="step-title">2. 配置百度 OCR（可选但推荐）</div>
+            <div class="step-title">2. 配置 OCR（可选但推荐）</div>
             <p>点击主界面「⚙ 设置」按钮，配置百度智能云 OCR API，可以显著提高字段识别准确率。软件已内置多层 OCR 质量优化，即使 API 偶尔识别错误也能自动纠错：</p>
             <ol>
                 <li>访问百度智能云官网 <a href="https://cloud.baidu.com" target="_blank">https://cloud.baidu.com</a></li>
                 <li>在控制台新建「文字识别 OCR」应用，获取 <code>API Key</code> 和 <code>Secret Key</code></li>
-                <li>回到软件「设置」填入并保存；同时可调整每日补贴标准、费用类别别名、PDF 压缩 DPI 等</li>
+                <li>回到软件「设置」填入并保存</li>
             </ol>
             <div class="note">
                 <div class="note-title">💡 不配置 OCR 也能用</div>
                 <p>不配置 OCR 时，软件仍然可以读取 PDF 自带文本、提取文件名 / 大小 / 日期等信息，只是需要手动补全字段。</p>
             </div>
             <div class="note">
-                <div class="note-title">🏁 内建 OCR 质量优化（v2.0）</div>
+                <div class="note-title">🏁 内建 OCR 质量优化</div>
                 <ul>
-                    <li><strong>图像预处理</strong>：自动尝试对比度增强、锐化、二值化、灰度、降噪等 3 种模式，挑识别字数最多的结果</li>
-                    <li><strong>多倍率重试</strong>：1× / 1.5× / 2× 放大倍数 × 3 种预处理 = 共 6 种组合自动对比取最优</li>
-                    <li><strong>字形纠错</strong>：自动修正 10 类常见 OCR 错误（发祟→发票、佥额→金额、开户仃→开户行、升票人→开票人、收熬人→收款人、复兴亏→复兴号、车欠→次 等）</li>
-                    <li><strong>多页 PDF</strong>：先读内嵌文字 → 内嵌不足时将每一页渲染为高 DPI 图分别 OCR，自动合并所有页的识别结果；内嵌文本也会作为备份拼接</li>
-                    <li><strong>主界面选项</strong>：「强制使用 OCR 识别（关闭则优先读取 PDF 内嵌文字）」可根据发票质量自由切换</li>
+                    <li><strong>图像预处理</strong>：自动尝试对比度增强、锐化、二值化、灰度、降噪等多种模式，挑识别字数最多的结果</li>
+                    <li><strong>多倍率重试</strong>：1× / 1.5× / 2× 放大倍数 × 多种预处理组合，自动对比取最优</li>
+                    <li><strong>字形纠错</strong>：自动修正常见 OCR 错误（如 发祟→发票、佥额→金额、车欠→次 等）</li>
+                    <li><strong>多页 PDF</strong>：先读内嵌文字 → 内嵌不足时将每一页渲染为高 DPI 图分别 OCR，自动合并所有页的识别结果</li>
+                    <li><strong>主界面选项</strong>：「强制使用 OCR 识别」可根据发票质量自由切换</li>
+                </ul>
+            </div>
+            <div class="note">
+                <div class="note-title">🚗 车辆使用费报销模式</div>
+                <p>如果您的报销是<strong>车辆使用费</strong>（如私车公用、汽车租赁等），可在「⚙ 设置」中勾选「车辆使用费报销模式」。开启后：</p>
+                <ul>
+                    <li>所有票据统一归为「交通费 / 其他」，不进行智能分类</li>
+                    <li>Excel 报表不计算出差天数和补贴，只汇总所有票据的合计金额</li>
+                    <li>默认不开启，仅在车辆使用费报销场景下使用</li>
                 </ul>
             </div>
         </div>
 
         <div class="step">
-            <div class="step-title">3. 记忆库说明（首次使用推荐浏览）</div>
+            <div class="step-title">3. 记忆库说明</div>
             <p>软件内置了 <span class="highlight">149 个常见票据关键词</span>，覆盖 6 大费用类别、12 种票据类型：</p>
             <table class="table">
                 <tr><th>费用类别</th><th>票据类型</th><th>关键词数量</th></tr>
-                <tr><td>交通费</td><td>退票改签票、飞机票、火车票、高铁票、汽车票、出租车票、公交地铁票</td><td>88</td></tr>
+                <tr><td>交通费</td><td>飞机票、火车票、汽车票、出租车票、公交地铁票、其他</td><td>79</td></tr>
                 <tr><td>住宿费</td><td>住宿票</td><td>14</td></tr>
                 <tr><td>经营费</td><td>餐饮票、香烟、酒水、茶叶</td><td>47</td></tr>
                 <tr><td>办公费 / 零星采购 / 其他费</td><td>可在设置中自定义</td><td>-</td></tr>
@@ -8313,40 +8496,58 @@ class TravelReimbursementApp:
 
         <h3>步骤 2：开始处理</h3>
         <ol>
-            <li>点击「<strong>▶ 开始处理</strong>」，软件会自动：扫描 → OCR → 记忆库匹配 → 提取日期 / 金额 / 票据类型 / 乘车人 → 规范化重命名 → 逐个弹出确认窗口</li>
+            <li>点击「<strong>▶ 开始处理</strong>」，软件会自动扫描 → OCR → 记忆库匹配 → 提取字段 → 规范化重命名 → 逐个弹出确认窗口</li>
             <li>进度条实时显示当前进度，日志区打印每一张票据的结果</li>
             <li>
-                <span class="badge b-imp">部分处理</span>处理过程中若想中途截止（例如发现文件错误），点击「<strong>⏭ 部分处理</strong>」即可停止识别，按已经确认 / 待确认的票据继续走后续报表流程。
+                <span class="badge b-imp">部分处理</span>处理过程中若想中途截止，点击「<strong>⏭ 部分处理</strong>」即可停止识别，按已经确认 / 待确认的票据继续走后续报表流程。
             </li>
         </ol>
 
         <div class="step">
             <div class="step-title">步骤 3：票据确认（逐个核对）</div>
             <p>识别完成后逐个弹出票据确认窗口，左侧是票据 PDF / 图片预览（<span class="keyboard">Ctrl</span> + 滚轮缩放、鼠标拖拽平移），右侧是可编辑的全部字段。</p>
-            <h3>上排 4 个操作按钮（按单张票据操作）</h3>
+
+            <h3>上排 4 个操作按钮</h3>
             <table class="table">
                 <tr><th>按钮</th><th>功能</th><th>对报表的影响</th></tr>
                 <tr><td>✓ 确认</td><td>把当前票据纳入报销金额</td><td>进入金额合计 + 合并 PDF</td></tr>
                 <tr><td>📎 附件</td><td>把当前票据作为附件</td><td>合并进 PDF，但不计入报销金额合计</td></tr>
-                <tr><td>→ 跳过</td><td>跳过此票据</td><td>不进入金额合计，也不进入合并 PDF，最终报表中完全不可见</td></tr>
+                <tr><td>→ 跳过</td><td>跳过此票据</td><td>不进入金额合计，也不进入合并 PDF</td></tr>
                 <tr><td>■ 停止</td><td>终止整批确认</td><td>仅把已经点击过「确认 / 附件」的票据纳入后续流程</td></tr>
             </table>
-            <h3>下排 3 个批量 / 工具按钮（大小一致，居中显示，总宽度与上方 4 个单张操作按钮对齐、均匀分布）</h3>
+
+            <h3>下排 3 个按钮</h3>
             <table class="table">
                 <tr><th>按钮</th><th>功能</th></tr>
-                <tr><td>✓ 全部确认</td><td>剩余所有票据 <strong>一次性全部标记为「确认」</strong>（字段取自动识别结果）</td></tr>
-                <tr><td>清除数值</td><td>清空当前表单的所有已填字段（相当于对「当前票据」重新识别 / 重新填写）</td></tr>
+                <tr><td>✓ 全部确认</td><td>剩余所有票据 <strong>一次性全部标记为「确认」</strong></td></tr>
+                <tr><td>清除数值</td><td>清空名称、出发地、目的地、车次、乘车人、备注字段（保留日期和金额）</td></tr>
                 <tr><td>📚 记忆库</td><td>直接打开记忆库管理，查看 / 新增 / 删除关键词并立即生效</td></tr>
             </table>
+
             <div class="note">
                 <div class="note-title">📚 记忆库联动</div>
                 <p>点「记忆库」新增的关键词，回到当前确认窗口再点「全部确认」时会立即生效，票据类型识别准确率会随着记忆库扩充越用越高。</p>
+            </div>
+
+            <div class="note">
+                <div class="note-title">🚆 字段显示规则</div>
+                <p>不同票据类型的字段显示规则如下：</p>
+                <table class="table">
+                    <tr><th>字段</th><th>火车票</th><th>住宿票</th><th>其他所有类型</th></tr>
+                    <tr><td>名称</td><td>OCR 识别</td><td>OCR 识别</td><td>OCR 识别</td></tr>
+                    <tr><td>出发地</td><td>✅ OCR 提取</td><td>❌ 空</td><td>❌ 空</td></tr>
+                    <tr><td>目的地</td><td>✅ OCR 提取</td><td>✅ OCR 提取</td><td>❌ 空</td></tr>
+                    <tr><td>车次</td><td>✅ OCR 提取</td><td>❌ 空</td><td>❌ 空</td></tr>
+                    <tr><td>乘车人</td><td>✅ OCR 提取</td><td>❌ 空</td><td>❌ 空</td></tr>
+                    <tr><td>备注</td><td>❌ 空</td><td>❌ 空</td><td>❌ 空</td></tr>
+                </table>
+                <p>车辆使用费模式下，名称也会强制为空。备注字段所有票据类型均默认为空，用户可手动填写。</p>
             </div>
         </div>
 
         <div class="step">
             <div class="step-title">步骤 4：重复票据检测</div>
-            <p>全部「单张确认」结束后，软件会自动比对 <code>票据编号 + 金额 + 日期</code>，检测疑似重复：</p>
+            <p>全部「单张确认」结束后，软件会自动比对票据信息，检测疑似重复：</p>
             <ul>
                 <li>发现重复时弹出左右对比窗口，并排显示两张票据</li>
                 <li>使用 <span class="keyboard">Ctrl</span> + 滚轮同步缩放查看细节</li>
@@ -8381,67 +8582,58 @@ class TravelReimbursementApp:
                 <li><strong>📂 打开结果文件夹</strong>：定位到票据目录下的 <code>报销整理结果</code> 文件夹</li>
                 <li><strong>📊 打开 Excel</strong>：直接打开 <code>报销统计表.xlsx</code></li>
                 <li><strong>📅 修改出差周期</strong>：改周期 → 自动重算补贴、重生成所有报表</li>
-                <li><strong>✏️ 调整分类</strong>：打开类似 Excel 的表格编辑视图，直接改费用类别 / 票据类型 / 金额 / 日期 / 状态，点「确认修改」自动重生成报表</li>
+                <li><strong>✏️ 调整分类</strong>：打开表格编辑视图，直接改费用类别 / 票据类型 / 金额 / 日期，点「确认修改」自动重生成报表</li>
             </ul>
         </div>
     </div>
 
     <div class="section">
-        <h2>四、📚 记忆库管理与一键训练 <span class="badge b-new">新版功能</span></h2>
+        <h2>四、📚 记忆库管理与一键训练</h2>
 
         <div class="step">
             <div class="step-title">记忆库管理主界面</div>
-            <p>从主界面或票据确认窗口点「📚 记忆库」打开。共 5 个功能按钮（顶部从左到右）：</p>
+            <p>从主界面或票据确认窗口点「📚 记忆库」打开。功能按钮：</p>
             <table class="table">
                 <tr><th>按钮</th><th>功能</th><th>说明</th></tr>
                 <tr><td>➕ 添加</td><td>手动新增关键词</td><td>一个关键词可以映射「费用类别 + 票据类型」</td></tr>
-                <tr><td>🗑 删除</td><td>删除选中的关键词</td><td>仅删除用户自定义的；内置的 149 个系统关键词不会被真正删掉（下一次启动会重新加载）</td></tr>
+                <tr><td>🗑 删除</td><td>删除选中的关键词</td><td>仅删除用户自定义的；内置的 149 个系统关键词不会被真正删掉</td></tr>
                 <tr><td>🔃 刷新</td><td>重新从磁盘加载记忆库</td><td>调试或修改 JSON 文件后使用</td></tr>
-                <tr><td>📥 导入</td><td>从 JSON 文件批量导入关键词</td><td>支持 3 种合并模式：跳过已存在 / 覆盖已存在 / 全部合并；支持带 <code>//</code>、<code>/* */</code> 注释的 JSON</td></tr>
-                <tr><td>📤 导出</td><td>导出用户自定义关键词</td><td>只会导出「用户在本电脑上新增/修改」的部分，不会把系统内置的 149 个词重复导出</td></tr>
+                <tr><td>📥 导入</td><td>从 JSON 文件批量导入关键词</td><td>支持 3 种合并模式；支持带 <code>//</code>、<code>/* */</code> 注释的 JSON</td></tr>
+                <tr><td>📤 导出</td><td>导出用户自定义关键词</td><td>只会导出「用户新增/修改」的部分，不会把系统内置的 149 个词重复导出</td></tr>
                 <tr><td>🎯 一键训练</td><td>打开批量训练窗口</td><td>见下一节</td></tr>
             </table>
         </div>
 
         <div class="step">
-            <div class="step-title">一键训练（批量录入关键词） <span class="badge b-new">v2.0 大幅升级</span></div>
-            <p>适用于「公司常见发票种类很多，想一次性把识别规则喂进去」的场景。窗口打开默认最大化，关键词提取算法已全面优化：</p>
+            <div class="step-title">一键训练（批量录入关键词）</div>
+            <p>适用于「公司常见发票种类很多，想一次性把识别规则喂进去」的场景。窗口打开默认最大化：</p>
             <ol>
-                <li>点击「🎯 一键训练」→ 选择存放原始票据的文件夹（可带子目录）</li>
+                <li>点击「🎯 一键训练」→ 选择存放原始票据的文件夹</li>
                 <li>软件自动扫描该目录（自动跳过「报销整理结果」），按文件名顺序逐个处理</li>
-                <li>左右分栏预览：<strong>左侧 PDF / 图片（鼠标滚轮缩放，20%–500%）、右侧 OCR 文本 + 分类 / 票据类型 / 关键词</strong></li>
-                <li>软件会 <strong>智能预填</strong>：先用内置 149 词和现有自定义词匹配，自动建议分类、票据类型、排在最前的匹配关键词</li>
+                <li>左右分栏预览：<strong>左侧 PDF / 图片预览、右侧 OCR 文本 + 分类 / 票据类型 / 关键词</strong></li>
+                <li>软件会 <strong>智能预填</strong>：先用内置 149 词和现有自定义词匹配，自动建议分类、票据类型</li>
                 <li>
                     <strong>候选关键词（最多 4 个，按置信度排序）</strong>：
                     <ul>
-                        <li>从「销售方名称、货物或应税劳务/服务名称、备注」等结构化字段优先提取，高置信关键词会自动加 <code class="highlight">★</code> 前缀（如 ★宁波全季酒店、★住宿费）</li>
-                        <li>支持<strong>跨行提取</strong>：货物名称、住宿费等内容如果在表头下一行，软件会自动向后扫描 3 行，正确提取 <code>*住宿服务*住宿费</code>、<code>*餐饮服务*餐费</code> 等常见发票格式</li>
-                        <li>自动过滤<strong>已在记忆库</strong>的关键词、<strong>判断词（交通/餐饮等类别词）</strong>、<strong>停用词</strong>（共 340+ 发票结构词、中文大写金额词如壹佰贰拾元整等），只展示你真正需要训练的新词</li>
-                        <li>长度偏置 + 保序去重：长词优先、先出现的优先，避免短词覆盖长词、无意义重复词</li>
-                        <li>公司名深度剥离：<code>宁波全季酒店有限公司天一广场分公司</code> 会自动剥离多层组织后缀（有限公司→分公司→天一广场分公司），只保留核心品牌段</li>
+                        <li>从「销售方名称、货物或应税劳务/服务名称、备注」等结构化字段优先提取，高置信关键词会自动加 <code class="highlight">★</code> 前缀</li>
+                        <li>自动过滤<strong>已在记忆库</strong>的关键词、<strong>判断词</strong>、<strong>停用词</strong>，只展示你真正需要训练的新词</li>
+                        <li>长度偏置 + 保序去重：长词优先、先出现的优先</li>
                     </ul>
                 </li>
-                <li>关键词输入框支持用中文顿号「、」或逗号「，」分隔一次录入多个关键词；<strong>保存入库时会自动去掉 ★ 前缀</strong></li>
-                <li>底部 <strong>3 个等宽居中的按钮</strong>：
-                    <ul>
-                        <li><strong>保存并下一个 (Enter)</strong>：写入记忆库 → 跳到下一张票据</li>
-                        <li><strong>跳过 (→)</strong>：不保存当前条，直接跳到下一张</li>
-                        <li><strong>完成 (Esc)</strong>：立即结束训练，保留已保存的所有关键词</li>
-                    </ul>
-                </li>
+                <li>关键词输入框支持用中文顿号「、」或逗号「，」分隔一次录入多个关键词；保存入库时会自动去掉 ★ 前缀</li>
+                <li>底部 <strong>3 个按钮</strong>：保存并下一个 (Enter)、跳过 (→)、完成 (Esc)</li>
             </ol>
             <div class="note">
                 <div class="note-title">⌨️ 一键训练快捷键</div>
                 <ul>
-                    <li><span class="keyboard">Enter</span> / <span class="keyboard">小键盘 Enter</span>：保存并下一个（在任一字段里按回车都会触发）</li>
+                    <li><span class="keyboard">Enter</span>：保存并下一个</li>
                     <li><span class="keyboard">→</span>：跳过当前文件</li>
                     <li><span class="keyboard">Esc</span>：结束训练</li>
-                    <li>鼠标在预览区内 <span class="keyboard">滚轮</span>：放大 / 缩小 10%；也可点 − / + / 100% 按钮</li>
                 </ul>
             </div>
             <div class="note">
-                <div class="note-title">💡 ★ 前缀的含义（一键训练专属）</div>
-                <p>带 <code class="highlight">★</code> 的候选表示这个词是从「销售方名称、货物/服务名称」等发票结构化字段直接提取的，置信度非常高；建议<strong>优先勾选</strong>这类词。★ 前缀仅用于在训练界面提示优先级，保存到记忆库时会自动去除，不会污染你的关键词数据。</p>
+                <div class="note-title">💡 ★ 前缀的含义</div>
+                <p>带 <code class="highlight">★</code> 的候选表示这个词是从发票的「销售方名称」「货物或服务名称」等权威结构化字段直接提取的，置信度非常高，建议<strong>优先勾选</strong>。★ 前缀仅用于在训练界面提示优先级，保存到记忆库时会自动去除。</p>
             </div>
         </div>
     </div>
@@ -8452,8 +8644,8 @@ class TravelReimbursementApp:
 
         <table class="table">
             <tr><th>文件名 / 子目录</th><th>说明</th></tr>
-            <tr><td>报销统计表.xlsx</td><td>Excel 多 Sheet：费用汇总 Sheet + 报销明细 Sheet + 每个非交通费类别的独立明细 Sheet（底部带合计）</td></tr>
-            <tr><td>交通费票据汇总.pdf</td><td>交通费（含退票改签 / 飞机 / 火车 / 高铁 / 汽车 / 出租 / 公交地铁）合并的 PDF</td></tr>
+            <tr><td>报销统计表.xlsx</td><td>Excel 多 Sheet：费用汇总 + 报销明细 + 每个非交通费类别的独立明细 Sheet</td></tr>
+            <tr><td>交通费票据汇总.pdf</td><td>交通费（飞机 / 火车 / 汽车 / 出租 / 公交地铁）合并的 PDF</td></tr>
             <tr><td>住宿费票据汇总.pdf</td><td>住宿费合并的 PDF</td></tr>
             <tr><td>经营费票据汇总.pdf</td><td>经营费（餐饮票 / 香烟 / 酒水 / 茶叶）合并的 PDF</td></tr>
             <tr><td>办公费票据汇总.pdf</td><td>办公费合并的 PDF</td></tr>
@@ -8465,36 +8657,43 @@ class TravelReimbursementApp:
         <h3>Excel 报表内容</h3>
         <ul>
             <li><strong>费用汇总</strong>：按出差周期横向统计（交通费 / 住宿费 / 餐饮票 / 香烟 / 酒水 / 茶叶 / 办公费 / 零星采购 / 其他 / 补贴 / 合计）</li>
-            <li><strong>报销明细</strong>：所有票据的长表（含周期、费用类别、票据类型、名称、日期、金额、出发地 / 目的地、车次、乘车人、备注、状态等）</li>
-            <li><strong>经营费 / 办公费 / 零星采购 / 其他费</strong>：每个非交通费类别各自独立的明细 Sheet，末尾有合计行。</li>
+            <li><strong>报销明细</strong>：所有票据的长表（含周期、费用类别、票据类型、名称、日期、金额、出发地 / 目的地、车次、乘车人、备注等）</li>
+            <li><strong>各分类独立明细</strong>：经营费 / 办公费 / 零星采购 / 其他费各自独立的明细 Sheet，末尾有合计行</li>
+            <li><strong>车辆使用费模式</strong>：开启后不计算出差天数和补贴，所有票据统一归为「交通费 / 其他」，报表只汇总合计金额</li>
         </ul>
     </div>
 
     <div class="section">
-        <h2>六、费用类别说明</h2>
+        <h2>六、费用类别与票据类型</h2>
         <table class="table">
-            <tr><th>费用类别</th><th>包含票据类型</th><th>内置关键词数</th><th>备注</th></tr>
-            <tr><td>交通费</td><td>退票改签票、飞机票、火车票、高铁票、汽车票、出租车票、公交地铁票</td><td>88</td><td>用于自动推算出差日期、计算出差天数</td></tr>
-            <tr><td>住宿费</td><td>住宿票</td><td>14</td><td>用于自动推算出差日期</td></tr>
-            <tr><td>经营费</td><td>餐饮票、香烟、酒水、茶叶</td><td>47</td><td>单独统计不影响天数</td></tr>
-            <tr><td>办公费</td><td>可自定义</td><td>-</td><td>在「⚙ 设置 → 费用类别」中自定义包含的票据类型</td></tr>
-            <tr><td>零星采购</td><td>可自定义</td><td>-</td><td>在「⚙ 设置」中配置</td></tr>
-            <tr><td>其他费</td><td>可自定义</td><td>-</td><td>在「⚙ 设置」中配置</td></tr>
+            <tr><th>费用类别</th><th>票据类型</th><th>说明</th></tr>
+            <tr><td rowspan="5">交通费</td><td>飞机票</td><td>机票、航班号、登机牌、行程单等</td></tr>
+            <tr><td>火车票</td><td>中国铁路、高铁、动车、城际列车、直达/特快/快速/普通列车等</td></tr>
+            <tr><td>汽车票</td><td>长途汽车、大巴、客运站等</td></tr>
+            <tr><td>出租车票</td><td>出租车、打车、滴滴、网约车等</td></tr>
+            <tr><td>公交地铁票</td><td>公交、地铁、轨道交通、BRT 等</td></tr>
+            <tr><td>住宿费</td><td>住宿票</td><td>酒店、宾馆、旅馆、民宿等</td></tr>
+            <tr><td rowspan="4">经营费</td><td>餐饮票</td><td>餐厅、饭店、快餐等</td></tr>
+            <tr><td>香烟</td><td>烟草、卷烟、雪茄等</td></tr>
+            <tr><td>酒水</td><td>白酒、红酒、啤酒等</td></tr>
+            <tr><td>茶叶</td><td>茶叶、绿茶、红茶等</td></tr>
+            <tr><td>办公费</td><td>可自定义</td><td>在「⚙ 设置」中自定义包含的票据类型</td></tr>
+            <tr><td>零星采购</td><td>可自定义</td><td>在「⚙ 设置」中配置</td></tr>
+            <tr><td>其他费</td><td>可自定义</td><td>在「⚙ 设置」中配置</td></tr>
         </table>
     </div>
 
     <div class="section">
-        <h2>七、快捷键与操作技巧</h2>
+        <h2>七、快捷键</h2>
         <table class="table">
             <tr><th>场景</th><th>快捷键</th><th>功能</th></tr>
-            <tr><td rowspan="4">票据确认 / 重复对比预览区</td><td><span class="keyboard">Ctrl</span> + <span class="keyboard">滚轮</span></td><td>缩放票据 PDF / 图片</td></tr>
+            <tr><td rowspan="4">票据预览 / 重复对比区</td><td><span class="keyboard">Ctrl</span> + <span class="keyboard">滚轮</span></td><td>缩放票据 PDF / 图片</td></tr>
             <tr><td>鼠标左键拖拽</td><td>平移放大后的预览图</td></tr>
             <tr><td><span class="keyboard">滚轮</span></td><td>上下滚动预览区</td></tr>
             <tr><td><span class="keyboard">Shift</span> + <span class="keyboard">滚轮</span></td><td>左右滚动预览区</td></tr>
-            <tr><td rowspan="4">一键训练窗口</td><td><span class="keyboard">Enter</span> / 小键盘 <span class="keyboard">Enter</span></td><td>保存并下一个</td></tr>
+            <tr><td rowspan="3">一键训练窗口</td><td><span class="keyboard">Enter</span></td><td>保存并下一个</td></tr>
             <tr><td><span class="keyboard">→</span></td><td>跳过当前文件</td></tr>
             <tr><td><span class="keyboard">Esc</span></td><td>结束训练</td></tr>
-            <tr><td>预览区滚轮</td><td>放大 / 缩小 10%（范围 0.2×–5×）</td></tr>
         </table>
     </div>
 
@@ -8504,31 +8703,30 @@ class TravelReimbursementApp:
             <li>生成报表或重生成前，请确认 Excel 和已输出的 PDF 没有被 WPS / Excel / PDF 阅读器打开，否则文件被锁定无法覆盖保存</li>
             <li>「📎 附件」的票据会合并到对应类别的 PDF，但不计入报销金额合计；「→ 跳过」的票据不会出现在最终报表中</li>
             <li>自动检测到的「重复票据」，只要你在对比窗口没手动选择「确定重复」，就不会被丢弃</li>
-            <li>一键训练和导入记忆库时，都会自动跳过已经存在的「关键词-分类-票据类型」组合，不会重复写库；训练时 ★ 前缀也会自动去除</li>
-            <li>「导出记忆库」只导出用户自定义内容；系统内置 149 词在软件安装目录里跟随代码版本走，重装软件后无需再导入</li>
-            <li>导入 JSON 支持 <code>// 行注释</code> 和 <code>/* 块注释 */</code>，手工编辑时便于加说明</li>
-            <li>OCR 过程中如果遇到特别模糊的发票导致识别异常，软件已尝试 6 种组合（图像增强 + 多倍率）对比后取最优；如果仍然不准，请在当前确认窗口直接改字段或加入记忆库</li>
+            <li>一键训练和导入记忆库时，都会自动跳过已经存在的关键词组合，不会重复写库</li>
+            <li>「导出记忆库」只导出用户自定义内容；系统内置的 149 个关键词跟随程序内置</li>
+            <li>导入 JSON 支持 <code>// 行注释</code> 和 <code>/* 块注释 */</code>，便于手工编辑</li>
+            <li>OCR 过程中如果遇到特别模糊的发票，软件已尝试多种组合对比取最优；如果仍然不准，请直接在确认窗口改字段或加入记忆库</li>
         </ul>
     </div>
 
     <div class="note">
         <div class="note-title">💡 使用提示</div>
         <ul>
-            <li>建议先备份原始票据文件夹（哪怕不重命名，也避免 OCR 失败时文件被挪动）</li>
-            <li>票据图片清晰度越高（≥300 DPI），OCR 识别效果越好；软件已内置 6 种图像增强模式自动重试，模糊/拍摄角度不好的发票也能尽量识别</li>
-            <li>识别不准的地方直接在确认窗口改字段；经常出现识别错误的场景请加一条记忆库关键词，下一次自动识别对</li>
-            <li><strong>建议定期一键训练</strong>：每拿到一批新的发票（如一次出差回来）就训练一遍，把供应商/酒店品牌记忆下来，后面同类票据自动识别准确率会越来越高</li>
-            <li><strong>一键训练优先选带 ★ 的候选词</strong>：这类词来自「销售方名称」「货物/服务名称」等发票结构化字段，准确率极高</li>
+            <li>建议先备份原始票据文件夹</li>
+            <li>票据图片清晰度越高（≥300 DPI），OCR 识别效果越好</li>
+            <li>识别不准的地方直接在确认窗口改字段；经常出现识别错误的场景请加一条记忆库关键词</li>
+            <li><strong>建议定期一键训练</strong>：每拿到一批新的发票就训练一遍，把供应商/酒店品牌记忆下来</li>
             <li>出差周期和分类可以反复修改；每次点击「确认修改」后报表会全自动重新生成并覆盖</li>
-            <li>「⚙ 设置 → 每日补贴标准」是按人天计；如果您的公司有分段补贴，可把多个周期分别配置，再各自乘对应标准</li>
-            <li><strong>图像型 PDF 推荐开「强制使用 OCR」</strong>：有些 PDF 虽然是文字版但内嵌文字是乱码或缺失，强制 OCR 识别内容更可靠</li>
+            <li>「⚙ 设置 → 每日补贴标准」是按人天计</li>
+            <li><strong>图像型 PDF 推荐开「强制使用 OCR」</strong></li>
         </ul>
     </div>
 
     <div class="section">
         <h2>八、常见问题 FAQ</h2>
         <h3>Q1：识别的信息不准确怎么办？</h3>
-        <p>A：在票据确认窗口中直接修改右侧字段；如果同类型票据经常识别错，最好在「📚 记忆库」里增加对应关键词，后续同类票据会自动识别正确。</p>
+        <p>A：在票据确认窗口中直接修改右侧字段；如果同类型票据经常识别错，在「📚 记忆库」里增加对应关键词，后续同类票据会自动识别正确。</p>
 
         <h3>Q2：如何添加新的出差周期？</h3>
         <p>A：在出差周期设置窗口点击「➕ 添加」按钮，即可追加一行开始/结束日期输入。</p>
@@ -8540,39 +8738,25 @@ class TravelReimbursementApp:
         <p>A：按每个出差周期的「结束日期 − 开始日期 + 1」得到天数；然后乘以「⚙ 设置」里配置的每日补贴标准；多个出差周期分别计算后累加。</p>
 
         <h3>Q5：「一键训练」和手动添加关键词有什么区别？</h3>
-        <p>A：手动添加适合 1–2 个词应急；「一键训练」可以批量看完整个文件夹的 PDF / 图片，每张票据上多个关键词一次录入，还会自动预填分类与票据类型，效率更高。v2.0 版本内置智能提取：结构化字段优先、★ 高置信标注、自动过滤已有词/停用词、最多 4 个候选等功能，大大降低训练成本。</p>
+        <p>A：手动添加适合 1–2 个词应急；「一键训练」可以批量看完整个文件夹的 PDF / 图片，每张票据上多个关键词一次录入，还会自动预填分类与票据类型，效率更高。</p>
 
-        <h3>Q6：为什么记忆库导出只有我新增的词，看不到那 149 个内置词？</h3>
-        <p>A：149 个词是内嵌在程序代码里的「系统默认库」，每次启动都会自动加载；导出只导出你自己自定义的增量，避免在多台电脑传输时重复导入。如果你想完整备份（含系统默认值），在「一键训练」里把所有系统默认词都训练一遍（或者直接用导入时的「全部合并」模式）即可。</p>
+        <h3>Q6：记忆库的关键词存在哪里？发给同事能用吗？</h3>
+        <p>A：记忆库 JSON 文件存放在 <code>C:\\TravelReimbursement\\</code> 目录下（<code>custom_keywords.json</code>），仅保存用户自定义的增量关键词。系统内置的 149 个关键词跟随程序内置，同事直接双击 EXE 即可使用。如需共享自定义关键词，可在「记忆库」界面导出后发给对方导入。</p>
 
         <h3>Q7：导入记忆库时报「JSON 格式错误」？</h3>
-        <p>A：请确认文件是 UTF-8 编码。本软件已兼容常见的 <code>//</code> 行注释和 <code>/* */</code> 块注释；如果仍然失败，尝试用编辑器把 JSON 校验一遍再导入。导入成功 / 失败都会弹出明确的消息提示框。</p>
+        <p>A：请确认文件是 UTF-8 编码。本软件已兼容常见的 <code>//</code> 行注释和 <code>/* */</code> 块注释；如果仍然失败，尝试用编辑器把 JSON 校验一遍再导入。</p>
 
         <h3>Q8：什么时候用「强制使用 OCR」？什么时候关闭？</h3>
-        <p>A：<strong>关闭（默认）</strong>：发票 PDF 是正规电子发票（如京东、滴滴、携程开出的），内嵌文本完整、准确，优先读内嵌文字速度快、不消耗 API 额度。<strong>开启</strong>：① PDF 是图片扫描件（无内嵌文字）② 内嵌文字乱码或缺字段 ③ 增值税发票图片版（如手机拍照）④ 多页 PDF 需要逐页识别。开启后软件会自动尝试 6 种识别组合（图像增强 + 多倍率），取最优结果。</p>
+        <p>A：<strong>关闭（默认）</strong>：正规电子发票 PDF，内嵌文本完整准确，优先读内嵌文字速度快。<strong>开启</strong>：① PDF 是图片扫描件 ② 内嵌文字乱码或缺字段 ③ 增值税发票图片版 ④ 多页 PDF 需要逐页识别。</p>
 
         <h3>Q9：一键训练时出现带 ★ 的候选，我要不要改它？</h3>
-        <p>A：通常不用改。★ 表示这个词是从发票的「销售方名称」「货物或应税劳务、服务名称」等权威结构化字段直接提取的，和税务系统开票信息完全一致，出错率极低。你只需要确认分类和票据类型是否正确即可。</p>
+        <p>A：通常不用改。★ 表示这个词是从发票的「销售方名称」「货物或应税劳务、服务名称」等权威结构化字段直接提取的，出错率极低。你只需要确认分类和票据类型是否正确即可。</p>
 
-        <h3>Q10：只把 exe 发给同事，他们能直接用吗？配置和记忆库存在哪里？</h3>
-        <p>A：可以直接用。所有可修改文件（配置、记忆库、使用说明、OCR 申请指南）都统一放在 <code>C:\\TravelReimbursement\\</code> 目录下：</p>
-        <ul>
-            <li>首次运行时会自动创建该目录，并把内置的默认配置 + 149 个系统记忆库关键词写入磁盘，无需手动准备任何文件</li>
-            <li>如果之前用过老版本（配置保存在用户目录下的 <code>.travel_reimbursement_config.json</code>），首次启动会自动迁移到新目录，无需手动导入</li>
-            <li>记忆库 JSON 仅保存「用户自定义的增量」，系统内置 149 词跟随 exe 版本，重装后自动加载</li>
-            <li>注：如果配置了百度 OCR API Key，首次使用仍需在「设置」里填入一次（或把 <code>C:\\TravelReimbursement\\config.json</code> 一并拷给同事即可复用）</li>
-        </ul>
+        <h3>Q10：什么是「车辆使用费报销模式」？</h3>
+        <p>A：这是一种特殊的报销模式，适用于<strong>车辆使用费（如私车公用、汽车租赁等）</strong>的场景。开启后所有票据统一归为「交通费 / 其他」，不计算出差天数和补贴，只汇总金额。在「⚙ 设置」中勾选即可开启。</p>
 
-        <h3>Q11：火车票/机票识别的出发地/目的地顺序为什么能判对？不会把到达写在前面、或把标语/公司名当成站名吗？</h3>
-        <p>A：v2.0 采用 5 级置信度递减的优先级算法，避免了 OCR 扫描顺序打乱导致的「到达 → 出发」反向，同时内置 100+ 非站名黑名单过滤铁路标语、发票抬头、公司名等干扰：</p>
-        <ol>
-            <li><strong>强语义标签优先</strong>：始发站 / 终到站、发站 / 到站、起飞 / 降落 等标签直接按语义赋值（标签下面/旁边是什么就是什么，完全不依赖出现顺序）</li>
-            <li><strong>方向性短语</strong>：A 开往 B、A→B、A—B、A 至 B 等按「左出发右到达」提取（箭头中间允许夹时间/车次等 0~25 个字符，兼容真实 OCR 格式）</li>
-            <li><strong>同行线索站对</strong>：同一行出现「站名 + 车次/时间 + 站名」时按左右位置判定</li>
-            <li><strong>标签附近最近站名</strong>：出发类标签附近为出发站，到达类标签附近为到达站（禁止跨行抓站，避免串到下一行的站名）</li>
-            <li><strong>兜底 + 版面校正</strong>：最后才回退到全局站名扫描，并根据已出现的标签方向决定是否翻转顺序</li>
-        </ol>
-        <p>站名同时经过严格合法性过滤：包含「买票、发货、请到、铁路、集团、有限、公司、发票、税务、识别号、信用代码、报销、凭证、订单、姓名、打印、二维码」等非站名关键词的词会被直接丢弃，不会把铁路底部标语或发票抬头误判为站名。</p>
+        <h3>Q11：「清除数值」按钮会清空哪些字段？</h3>
+        <p>A：会清空名称、出发地、目的地、车次、乘车人、备注字段，但<strong>保留日期和金额</strong>。这样可以重新识别票据的其他信息，同时避免重复输入日期和金额。</p>
     </div>
 
     <hr>

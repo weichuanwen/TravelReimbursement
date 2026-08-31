@@ -39,7 +39,7 @@ exe = EXE(
     a.binaries,
     a.datas,
     [],
-    name='差旅报销助手_v2.0_强制OCR版',
+    name='差旅报销助手_v2.0',
     debug=False,
     bootloader_ignore_signals=False,
     strip=True,                 # 去除二进制调试符号（减小体积）
@@ -57,6 +57,5 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    # 图标：留空使用系统默认图标（避免硬编码本机路径）
-    # 如需自定义图标，可在本机放置icon.ico并改为：icon=['icon.ico']
+    icon=['差旅报销图标.ico'],
 )
